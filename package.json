@@ -1,0 +1,13 @@
+{
+  "name": "fractalgo-challenge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node engine/build.cjs",
+    "test": "node --test server/test.mjs",
+    "start": "node server/dev.mjs"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  }
+}

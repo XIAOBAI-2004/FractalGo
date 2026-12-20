@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e12">
+<meta name="color-scheme" content="dark">
+<title>FractalGo · 围棋挑战赛</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1116'/%3E%3Cpath fill='%235be4c4' d='M6 6h9v9H6zM17 6h9v9h-9zM6 17h9v9H6z'/%3E%3Ccircle cx='21.5' cy='21.5' r='4.5' fill='white'/%3E%3C/svg%3E">
+<style>/* STYLE */</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <rect x="1" y="1" width="13" height="13" rx="3"/><rect x="18" y="1" width="13" height="13" rx="3"/><rect x="1" y="18" width="13" height="13" rx="3"/><circle cx="24.5" cy="24.5" r="6.5" fill="#edf4f5"/>
+  </svg>FractalGo</div>
+  <nav>
+    <button id="rules" data-icon="book">比赛规则</button>
+    <button id="records" data-icon="history" aria-label="我的战绩">我的战绩</button>
+    <button id="leaderboard" data-icon="trophy">排行榜</button>
+    <span class="divider"></span><button id="sound" aria-label="关闭音效"></button>
+  </nav>
+</div></header>
+<main>
+  <section id="field" aria-label="5 × 5 围棋棋盘">
+    <div class="board" id="board">
+      <div class="grid" id="grid"></div>
+      <div id="notice" role="status" hidden></div>
+    </div>
+  </section>
+  <section id="setup">
+    <div class="intro">
+      <h1>围棋挑战赛</h1>
+      <div class="meta"><span data-icon="grid">5 × 5 棋盘</span><i></i><span>最多 24 手</span><i></i><span>白方加 2.5 分</span></div>
+    </div>
+    <div class="signup">
+      <label class="nameEntry"><span data-icon="user">昵称</span><input id="nickname" aria-describedby="nameNote" autocomplete="off" spellcheck="false" maxlength="24" placeholder="输入挑战昵称" required></label>
+      <div id="nameNote" role="status"></div>
+    </div>
+    <section>
+      <div class="line"><h2>选择模型</h2><button id="about" data-icon="info">模型介绍</button></div>
+      <div id="models" class="options" role="group" aria-label="选择模型"></div>
+    </section>
+    <section>
+      <h2>执子颜色</h2>
+      <div id="sides" class="options" role="group" aria-label="执子颜色">
+        <button data-side="1"><span class="stone black"></span>执黑<span class="light">先手</span></button>
+        <button data-side="2"><span class="stone white"></span>执白<span class="light">后手</span></button>
+      </div>
+    </section>
+    <button class="primary" id="start" data-icon="play">开始挑战</button>
+  </section>
+  <section id="match" hidden>
+    <div class="line"><h1 id="status" aria-live="polite"></h1><span id="counter"></span></div>
+    <div class="track"><div id="track"></div></div>
+    <div id="statusNote"></div>
+    <div id="players"></div>
+    <div id="summary"></div>
+    <section id="logBlock">
+      <div class="line"><h2>落子记录</h2><span id="turnInfo"></span></div>
+      <div id="log"></div>
+    </section>
+    <div id="controls"></div>
+    <div id="placement" aria-live="polite" hidden></div>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="line"><h2 id="modalTitle"></h2><button id="close" data-icon="close" aria-label="关闭"></button></div>
+  <div id="content"></div>
+</dialog>
+<noscript><style>main,nav{display:none}noscript p{max-width:30rem;margin:12vh auto;padding:24px;line-height:1.8}</style><p>此预览无法运行棋局。请先下载完整的 HTML 文件，再用启用了 JavaScript 的浏览器打开。若手机只支持预览，可在电脑上双击文件。</p></noscript>
+<script>/* CODE */</script>
+<script id="assets" type="application/json">/* ASSETS */</script>
+</body>
+</html>

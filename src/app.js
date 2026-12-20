@@ -1,0 +1,295 @@
+'use strict';
+document.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id);
+const game=makeGame(), assets=JSON.parse($('assets').textContent);
+const colors=['','黑','白'];
+let group='D',side=1,seq=[],state,mode='setup',worker=null,issue='',thinkTimer,noticeTimer;
+let thinking=false, audio, lastResult, workerURL;
+function get(key,fallback) {
+  try { return JSON.parse(localStorage.getItem('fg-'+key))??fallback; } catch { return fallback; }
+}
+function save(key,value) {
+  try { localStorage.setItem('fg-'+key,JSON.stringify(value));return true; } catch {return false;}
+}
+let sound=get('sound',true),history=get('matches',[]);
+function validMatch(r) {
+  if(!r || !Object.keys(groups).includes(r.group) || ![1,2].includes(r.side) || !Array.isArray(r.seq) || r.seq.length>24) return false;
+  try { game.replay(r.seq);return true; } catch {return false;}
+}
+history=Array.isArray(history)?history.slice(0,200).filter(r=>validMatch(r)&&Number.isFinite(r.time)):[];
+const draw=gridView($('grid'),onPoint);
+document.querySelectorAll('[data-icon]').forEach(el=>{
+  const key=el.dataset.icon;
+  el.insertAdjacentHTML('afterbegin',icon(key,key==='info'||key==='grid'?16:19));
+});
+function soundIcon(){
+  $('sound').innerHTML=icon(sound?'sound':'muted',20);
+  $('sound').title=sound?'关闭音效':'开启音效';
+  $('sound').setAttribute('aria-label',$('sound').title);
+}
+function tone(freq=510) {
+  if(!sound) return;
+  try {
+    audio??=new AudioContext();
+    if(audio.state==='suspended') audio.resume().catch(()=>{});
+    const t=audio.currentTime;
+    for(const [n,v] of [[1,.14],[1.61,.055],[3.07,.024]]) {
+      const osc=audio.createOscillator(),vol=audio.createGain();
+      osc.frequency.value=freq*n;
+      vol.gain.setValueAtTime(v,t);
+      vol.gain.exponentialRampToValueAtTime(.0001,t+.11/n);
+      osc.connect(vol).connect(audio.destination);osc.start(t);osc.stop(t+.12);
+    }
+  } catch {}
+}
+soundIcon();
+$('sound').onclick=()=>{sound=!sound;save('sound',sound);soundIcon();if(sound)tone();};
+function note(text) {
+  clearTimeout(noticeTimer);
+  $('notice').hidden=!text;$('notice').textContent=text;
+  if(text) noticeTimer=setTimeout(()=>{$('notice').hidden=true;},2000);
+}
+function modal(title,html) {
+  $('modalTitle').textContent=title;
+  $('content').innerHTML=html;
+  if(!$('modal').open) $('modal').showModal();
+  $('modal').scrollTop=0;
+}
+const close=()=>$('modal').close();
+$('close').onclick=close;
+$('modal').onclick=e=>{
+  if(e.target!==$('modal'))return;
+  const r=e.target.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) close();
+};
+const article=(head,body)=>'<article><h3>'+head+'</h3><p>'+body+'</p></article>';
+$('rules').onclick=()=>modal('比赛规则',
+  article('黑先白后','从空棋盘开始，双方轮流在交叉点落一子，也可以停手。坐标从左上角 A1 到右下角 E5。绿色圆环标记上一手。')+
+  article('提子与禁入点','横竖相连的同色棋子组成一块。与它们上下左右相邻的空点叫作“气”。一块棋的气全部被占，就会被提走。不能自杀，也不能立即回提使棋盘回到上一手之前。')+
+  article('怎样获胜','满 24 手或双方连续停手即终局，停手也算一手。只数盘上剩余的棋子，每子 1 分，白方再加 2.5 分。分数高的一方获胜。空地和提走的棋子不计分。')+
+  '<small>比赛中不能悔棋。中途认输记为负局。</small>');
+$('about').onclick=()=>modal('模型介绍',Object.entries(groups).map(([g,m])=>article('<b>'+g+'</b>　'+m[0],m[2])).join('')+
+  '<small>均使用第 1,500 局的训练快照（种子 11），每手进行 128 次蒙特卡洛树搜索模拟。四个模型均在你的浏览器中运行。</small>');
+const league=createLeague({get,save,groups,icon,modal,records:()=>history,selection:()=>({group,side})});
+function select() {
+  document.querySelectorAll('[data-group]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.group===group));
+  document.querySelectorAll('[data-side]').forEach(el=>el.setAttribute('aria-pressed',+el.dataset.side===side));
+}
+for(const [g,[name,color]] of Object.entries(groups)) {
+  const el=document.createElement('button');
+  el.dataset.group=g;el.style.setProperty('--wash',color+'10');
+  el.innerHTML='<span class="letter">'+g+'</span><span class="desc">'+name+'</span>'+figure(g)+icon('tick',17,'tick');
+  el.setAttribute('aria-label','模型 '+g+' '+name);
+  el.onclick=()=>{group=g;select();};
+  $('models').append(el);
+}
+document.querySelectorAll('[data-side]').forEach(el=>el.onclick=()=>{side=+el.dataset.side;select();});
+function stop() {
+  clearTimeout(thinkTimer);worker?.terminate();worker=null;thinking=false;
+  if(workerURL) {URL.revokeObjectURL(workerURL);workerURL=null;}
+}
+function setup() {
+  stop();note('');mode='setup';
+  document.body.classList.remove('playing');
+  $('setup').hidden=false;$('match').hidden=true;
+  $('board').title='示例棋局，挑战从空盘开始';
+  $('field').setAttribute('aria-label',$('board').title);
+  draw(game.replay([6,7,11,8,18,16,13,17,2,21,12]),false);
+  select();
+}
+function start(moves=[]) {
+  stop();note('');mode='play';seq=moves.slice();issue='';state=game.replay(seq);
+  $('placement').hidden=true;$('placement').dataset.match='';
+  $('setup').hidden=true;$('match').hidden=false;
+  document.body.classList.add('playing');
+  $('board').title='';$('field').setAttribute('aria-label','比赛棋盘');
+  window.scrollTo(0,0);
+  update();
+}
+$('start').onclick=()=>{tone(430);league.enter(()=>start());};
+function onPoint(i) {
+  if(mode==='setup') return note('这是示例棋局，点击「开始挑战」从空盘对弈');
+  if(mode!=='play'||state.color!==side||thinking) return;
+  if(!state.moves.has(i)) return note(state.illegal[i]);
+  play(i);
+}
+function play(i) {
+  if(mode!=='play'||!state.moves.has(i)) return;
+  const c=state.color;
+  state=state.play(i);seq.push(i);
+  tone(i===25?300:c===1?490:650);
+  note(state.captured.length?colors[c]+'方提走 '+state.captured.length+' 子':'');
+  update(true);
+}
+function update(animate=false) {
+  if(state.terminal) return finish(false);
+  save('current',{side,group,seq,round:league.round});
+  render(animate);
+  if(state.color!==side) think();
+}
+function fail() {
+  stop(); issue='模型未能运行。请重试，或换用新版 Chrome 或 Safari 打开。';render();
+}
+function think() {
+  if(mode!=='play'||state.color===side||thinking) return;
+  issue='';thinking=true;
+  const t0=performance.now();
+  try {
+    if(!worker) {
+      const code=[makeGame,makeAI,runWorker].map(f=>f.toString()).join('\n')+'\nrunWorker();';
+      workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      worker=new Worker(workerURL);
+      const instance=worker;
+      worker.onerror=()=>{if(instance===worker) fail();};
+      worker.onmessage=({data})=>{
+        if(instance!==worker||mode!=='play'||!thinking) return;
+        if(data.progress) {
+          $('turnInfo').textContent='搜索 '+data.progress+' / 128';
+          return;
+        }
+        if(data.error||!state.moves.has(data.action)) return fail();
+        thinkTimer=setTimeout(()=>{
+          if(instance!==worker||mode!=='play') return;
+          thinking=false;play(data.action);
+        },Math.max(0,420-(performance.now()-instance.started)));
+      };
+      worker.postMessage({weights:assets[group],group,simd:assets.simd,scalar:assets.scalar});
+    }
+    worker.started=t0;
+    worker.postMessage({moves:seq});
+  } catch {fail();}
+}
+function finish(resign) {
+  stop();mode='done';
+  const win=!resign&&((state.score>0)===(side===1));
+  lastResult={...league.round,group,side,seq:seq.slice(),win,resign,time:Date.now(),pending:!!league.round?.ranked};
+  history=[lastResult,...history].slice(0,200);
+  save('current',null);
+  if(!save('matches',history)) note('浏览器未允许保存，请下载成绩图');
+  render(true);
+  league.complete(lastResult);
+}
+const resultName=r=>r.win?'挑战成功':r.resign?'已认输':'挑战失败';
+function reason(r) {
+  const s=game.replay(r.seq);
+  return r.resign?colors[r.side]+'方认输':(s.passes>=2?'连续停手':'满 24 手')+' · '+colors[s.score>0?1:2]+'方胜 '+Math.abs(s.score)+' 分';
+}
+function confirmResign(){
+  modal('确认认输？','<p>本局会立即结束，并在战绩中记为负局。</p><div class="buttons"><button class="secondary" id="back">继续对局</button><button class="primary" id="confirm">确认认输</button></div>');
+  $('back').onclick=close;
+  $('confirm').onclick=()=>{close();if(mode==='play') finish(true);};
+}
+function render(animate=false) {
+  const done=mode==='done',human=state.color===side;
+  if(done && $('confirm') && $('modal').open) close();
+  draw(state,!done&&human,animate);
+  $('status').textContent=done?resultName(lastResult):issue?'模型暂停':human?'轮到你落子':'模型 '+group+' 思考中';
+  $('counter').textContent=state.ply+' / 24 手';
+  $('track').style.width=state.ply/24*100+'%';
+  $('statusNote').textContent=done?reason(lastResult):issue||(state.last===25?'上一手停手，再停一手即终局':state.ply?colors[3-state.color]+'方落在 '+label(state.last)+(state.captured.length?'，提走 '+state.captured.length+' 子':''):human?'黑方先行，点击棋盘交叉点落子':'你执白，等待黑方落子');
+  $('players').innerHTML=[1,2].map(c=>'<div class="player '+(!done&&state.color===c?'active':'')+'"><strong>'+stone(c)+(c===side?'你':'模型 '+group)+'</strong><small><b>'+state.stones[c]+'</b> 子<span>'+colors[c]+'方'+(c===2?' +2.5':'')+'</span></small></div>').join('');
+  if(league.round?.name) {
+    const who=$('players').children[side-1].querySelector('strong');
+    const nick=document.createElement('span');
+    nick.textContent=league.round.name;nick.title=league.round.name;
+    who.replaceChild(nick,who.lastChild);
+  }
+  $('summary').textContent=(done?'最终得分':'盘面得分')+'　黑 '+state.stones[1]+'　白 '+(state.stones[2]+game.KOMI);
+  $('log').innerHTML=seq.map((a,i)=>'<span title="第 '+(i+1)+' 手">'+stone(i%2+1)+label(a)+'</span>').join('');
+  $('log').scrollTop=$('log').scrollHeight;
+  $('turnInfo').textContent=done?'对局结束':human?'你执'+colors[side]:issue?'':'搜索中';
+  if(done) {
+    $('controls').innerHTML='<div class="buttons"><button id="change" class="secondary">更换模型</button><button id="again" class="primary">再来一局</button></div><button id="share" class="quiet">'+icon('save',16)+'保存成绩图</button>';
+    $('again').onclick=()=>{if(!league.round?.name)return setup();if(!league.round.ranked&&location.protocol!=='file:')return league.enter(()=>start(),true);league.enter(()=>start());};
+    $('change').onclick=setup;
+    $('share').onclick=()=>share(lastResult);
+  } else {
+    $('controls').innerHTML='<div class="buttons"><button id="resign" class="secondary">认输</button><button id="pass" class="primary">'+(issue?'重试':human?'停手':'思考中…')+'</button></div>';
+    $('pass').disabled=!human&&!issue;
+    $('pass').onclick=()=>{if(issue){issue='';render();think();}else onPoint(25);};
+    $('resign').onclick=confirmResign;
+  }
+}
+const dateText=t=>new Date(t).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+$('records').onclick=()=>{
+  const n=history.length,w=history.filter(r=>r.win).length;
+  modal('我的战绩','<div class="stats">'+[[n,'总场次'],[w,'胜局'],[n?Math.round(w/n*100)+'%':'—','胜率']].map(([v,k])=>'<div><b>'+v+'</b>'+k+'</div>').join('')+'</div><small>仅保存在当前浏览器中，最多保留最近 200 局。'+(n?'点击记录可保存成绩图。':'完成第一局挑战后即可查看记录。')+'</small><div class="history">'+history.map((r,i)=>'<button data-record="'+i+'"><span>模型 '+r.group+' · 你执'+colors[r.side]+'<small>'+dateText(r.time)+'</small></span><span>'+(r.win?'<b>胜</b>':r.resign?'认输':'负')+'　'+r.seq.length+' 手</span>'+icon('save')+'</button>').join('')+'</div>');
+  document.querySelectorAll('[data-record]').forEach(el=>{
+    const r=history[+el.dataset.record],name=normalizeName(r.name);
+    if(name) el.querySelector('small').textContent=name+' · '+dateText(r.time)+(r.pending?' · 待同步':'');
+    el.onclick=()=>share(r);
+  });
+};
+function share(r) {
+  modal('保存成绩图','<div class="cardPreview"><img id="card" alt="本局成绩和终局棋盘"><small>手机上也可以长按图片保存</small></div><input id="name" maxlength="14" autocomplete="off" aria-label="昵称" placeholder="昵称（选填）"><div class="buttons"><button class="primary" id="save">'+icon('save')+'下载 PNG</button></div>');
+  const card=$('card'), name=$('name');
+  name.value=normalizeName(r.name);
+  let frame;
+  function preview(){
+    cancelAnimationFrame(frame);
+    card.src=scoreImage(r,name.value.trim()||'挑战者');
+  }
+  preview();
+  name.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(preview);};
+  $('save').onclick=()=>{
+    preview();
+    const a=document.createElement('a');
+    a.href=card.src;a.download='FractalGo-'+r.group+'-'+r.time+'.png';a.click();close();
+  };
+}
+function scoreImage(r,name) {
+  const s=game.replay(r.seq),canvas=document.createElement('canvas');
+  canvas.width=960;canvas.height=1220;
+  const ctx=canvas.getContext('2d');
+  const text=(str,x,y,size,fill='#eef5f9',bold=false)=>{
+    ctx.font=(bold?'600 ':'400 ')+size+'px system-ui, sans-serif';
+    ctx.fillStyle=fill;ctx.fillText(str,x,y,830);
+  };
+  ctx.fillStyle='#0c1218';ctx.fillRect(0,0,960,1220);
+  const mint='#5ce6c2';
+  ctx.fillStyle=mint;
+  for(const [x,y] of [[65,53],[87,53],[65,75]]) ctx.fillRect(x,y,17,17);
+  ctx.fillStyle='#eef5f9';ctx.beginPath();ctx.arc(95.5,83.5,8.5,0,Math.PI*2);ctx.fill();
+  text('FractalGo',121,85,36,'#f4f6fa',true);
+  text('围棋挑战赛',715,85,35,'#aebccb');
+  text(name+'  ·  '+resultName(r),65,181,54,r.win?mint:'#f4f6fa',true);
+  const detail=(r.resign||s.passes>=2?s.ply+' 手 · ':'')+reason(r);
+  text('执'+colors[r.side]+'挑战模型 '+r.group+'    /    '+detail,65,247,32,'#b4c4d3');
+  const boardColor=ctx.createLinearGradient(155,309,800,900);
+  boardColor.addColorStop(0,'#303942');boardColor.addColorStop(1,'#1a222b');
+  ctx.fillStyle=boardColor;ctx.fillRect(128,282,704,704);
+  for(let i=0;i<5;i++){
+    text('ABCDE'[i],212+i*130,313,21,'#bdc9d5');
+    text(String(i+1),146,381+i*130,21,'#bdc9d5');
+  }
+  ctx.strokeStyle='#91a5b2';ctx.lineWidth=2;
+  for(let i=0;i<5;i++) {
+    const j=220+i*130;
+    ctx.beginPath();ctx.moveTo(j,374);ctx.lineTo(j,894);ctx.moveTo(220,j+154);ctx.lineTo(740,j+154);ctx.stroke();
+  }
+  s.board.forEach((v,i)=>{
+    if(!v)return;
+    const x=220+i%5*130,y=374+Math.floor(i/5)*130;
+    const fill=ctx.createRadialGradient(x-17,y-26,1,x,y,51);
+    fill.addColorStop(0,v===1?'#5e6671':'#fff');
+    fill.addColorStop(.5,v===1?'#1b222d':'#f0f4f7');
+    fill.addColorStop(1,v===1?'#080c10':'#a2aebb');
+    ctx.save();ctx.shadowColor='#0009';ctx.shadowBlur=12;ctx.shadowOffsetY=6;
+    ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,51,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(i===s.last) {
+      ctx.strokeStyle=v===1?mint:'#118c76';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
+    }
+  });
+  text('黑方 '+s.stones[1]+' 分    /    白方 '+(s.stones[2]+2.5)+' 分（含 2.5 分贴子）',65,1053,34);
+  text(dateText(r.time)+'    ·    5 × 5    ·    每手搜索 128 次',65,1145,28,'#99aabc');
+  return canvas.toDataURL();
+}
+const saved=get('current',null);
+if(validMatch(saved)){
+  try {
+    if(game.replay(saved.seq).terminal) throw Error();
+    side=saved.side;group=saved.group;league.resume(saved.round);select();start(saved.seq);
+  } catch {setup();}
+} else setup();
+});
