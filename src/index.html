@@ -34,6 +34,10 @@
       <div class="meta"><span data-icon="grid">5 × 5 棋盘</span><i></i><span>最多 24 手</span><i></i><span>白方加 2.5 分</span></div>
     </div>
     <div class="signup">
+      <div id="modes" role="group" aria-label="对局模式">
+        <button data-mode="classic" data-icon="trophy" aria-pressed="true">经典挑战</button>
+        <button data-mode="mind" data-icon="eye" aria-pressed="false">超能力 · 读心术</button>
+      </div>
       <label class="nameEntry"><span data-icon="user">昵称</span><input id="nickname" aria-describedby="nameNote" autocomplete="off" spellcheck="false" maxlength="24" placeholder="输入挑战昵称" required></label>
       <div id="nameNote" role="status"></div>
     </div>
@@ -54,6 +58,7 @@
     <div class="line"><h1 id="status" aria-live="polite"></h1><span id="counter"></span></div>
     <div class="track"><div id="track"></div></div>
     <div id="statusNote"></div>
+    <section id="outlook" aria-live="polite" hidden></section>
     <div id="players"></div>
     <div id="summary"></div>
     <section id="logBlock">

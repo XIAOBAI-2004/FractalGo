@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node engine/build.cjs",
-    "test": "node --test server/test.mjs",
+    "test": "node --test server/test.mjs engine/mind.test.mjs",
     "start": "node server/dev.mjs"
   },
   "engines": {

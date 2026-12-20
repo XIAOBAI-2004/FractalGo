@@ -1,4 +1,5 @@
 const paths={
+ eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
  history:'<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
  refresh:'<path d="M20 10a8 8 0 0 0-14-3l-2 3m0-5v5h5m-5 4a8 8 0 0 0 14 3l2-3m0 5v-5h-5"/>',
@@ -79,14 +80,17 @@ function gridView(grid,onPoint) {
     el.onclick=()=>onPoint(i);
     grid.append(el);return el;
   });
-  return (state,canPlay,animate=false)=>{
+  return (state,canPlay,animate=false,trial=null)=>{
     pts.forEach((el,i)=>{
       const v=state.board[i], open=canPlay&&state.moves.has(i);
+      const rank=trial?.points?.indexOf(i)??-1, last=state.last===i;
       el.classList.toggle('open',!!open);
       el.tabIndex=open?0:-1;
-      el.setAttribute('aria-label',label(i)+' '+(['空位','黑子','白子'][v])+(state.last===i?'，上一手':''));
-      const extra=state.last===i?'latest '+(animate?'just':''):'';
+      const hint=rank>=0?'，模型候选第 '+(rank+1)+' 位':last?(trial?'，试下':'，上一手'):'';
+      el.setAttribute('aria-label',label(i)+' '+(['空位','黑子','白子'][v])+hint);
+      const extra=last?(trial?'trialStone':'latest '+(animate?'just':'')):'';
       el.innerHTML=v?stone(v,extra):open?stone(state.color,'ghost'):'';
+      if(rank>=0) el.innerHTML='<span aria-hidden="true" class="forecast pos'+rank+'">'+(rank+1)+'</span>';
     });
   };
 }

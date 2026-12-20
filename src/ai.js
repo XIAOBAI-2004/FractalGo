@@ -34,7 +34,7 @@ function makeAI(game, wasm, weights, group) {
     choice.n++; choice.w+=v; node.n++;
     return v;
   }
-  function search(s, progress) {
+  function search(s, progress, preview=false) {
     if(s.terminal) throw Error('对局已经结束');
     const root=expand(s);
     for(let i=1; i<=128; i++) {
@@ -43,7 +43,13 @@ function makeAI(game, wasm, weights, group) {
     }
     const counts=Array(26).fill(0);
     for(const e of root.edges) counts[e.a]=e.n;
-    return {action:counts.indexOf(Math.max(...counts)),counts};
+    const action=counts.indexOf(Math.max(...counts));
+    if(!preview) return {action,counts};
+    // Match the actual move's tie-break. Use policy priors for unvisited points.
+    const points=root.edges.filter(e=>e.a!==game.PASS)
+      .sort((a,b)=>b.n-a.n || (a.n===0 ? b.p-a.p : 0) || a.a-b.a)
+      .slice(0,3).map(e=>e.a);
+    return {action,counts,points};
   }
   return {predict,search};
 }
@@ -59,8 +65,8 @@ function runWorker() {
         ai=makeAI(game,WebAssembly.validate(simd)?simd:decode(data.scalar),decode(data.weights),data.group);
       }
       if(data.moves) {
-        const {action}=ai.search(game.replay(data.moves), progress=>postMessage({progress}));
-        postMessage({action});
+        const {action,points}=ai.search(game.replay(data.moves), progress=>postMessage({progress}), data.preview);
+        postMessage({action,points});
       }
     } catch(err) { postMessage({error:err.message}); }
   };
