@@ -34,11 +34,12 @@ function makeAI(game, wasm, weights, group) {
     choice.n++; choice.w+=v; node.n++;
     return v;
   }
-  function search(s, progress, preview=false) {
+  function search(s, progress, preview=false, trace) {
     if(s.terminal) throw Error('对局已经结束');
     const root=expand(s);
     for(let i=1; i<=128; i++) {
       visit(root);
+      if(trace) trace(i,root);
       if(progress && i%16===0) progress(i);
     }
     const counts=Array(26).fill(0);

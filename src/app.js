@@ -70,8 +70,11 @@ $('rules').onclick=()=>modal('比赛规则',
   article('怎样获胜','满 24 手或双方连续停手即终局，停手也算一手。只数盘上剩余的棋子，每子 1 分，白方再加 2.5 分。分数高的一方获胜。空地和提走的棋子不计分。')+
   article('超能力 · 读心术','在首页选择读心术模式。轮到你时点「读心术」，试放一子。虚线圈表示试下，数字 1、2、3 表示对手优先考虑的应手。如果对手首选停手，会单独提示。你可以确认落子，也可以改下别处。看到预测后即用掉本局唯一一次机会。最后一手没有应手，无法使用。此模式仅记本机榜。')+
   '<small>比赛中不能悔棋。中途认输记为负局。</small>');
-$('about').onclick=()=>modal('模型介绍',Object.entries(groups).map(([g,m])=>article('<b>'+g+'</b>　'+m[0],m[2])).join('')+
-  '<small>均使用第 1,500 局的训练快照（种子 11），每手进行 128 次蒙特卡洛树搜索模拟。四个模型均在你的浏览器中运行。</small>');
+const guideLink=location.hash.match(/^#(models|pipeline)(?:-([ABDU]))?$/);
+function showGuide(id=group,flow=false) {
+  openModelGuide({id,flow,game,modal,close,choose:g=>{group=g;select();}});
+}
+$('about').onclick=()=>showGuide();
 const league=createLeague({get,save,groups,icon,modal,records:()=>history,selection:()=>({group,side,power})});
 function selectMode(enabled) {
   power=enabled;
@@ -81,7 +84,12 @@ function selectMode(enabled) {
   try {window.history.replaceState(null,'',location.pathname+location.search+(power?'#mind':''));} catch {}
 }
 document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>selectMode(el.dataset.mode==='mind'));
-window.addEventListener('hashchange',()=>{if(mode==='setup')selectMode(location.hash==='#mind');});
+window.addEventListener('hashchange',()=>{
+  if(mode!=='setup')return;
+  const link=location.hash.match(/^#(models|pipeline)(?:-([ABDU]))?$/);
+  if(link) showGuide(link[2]||group,link[1]==='pipeline');
+  else selectMode(location.hash==='#mind');
+});
 function select() {
   document.querySelectorAll('[data-group]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.group===group));
   document.querySelectorAll('[data-side]').forEach(el=>el.setAttribute('aria-pressed',+el.dataset.side===side));
@@ -106,7 +114,7 @@ function setup() {
   $('setup').hidden=false;$('match').hidden=true;
   $('board').title='示例棋局，挑战从空盘开始';
   $('field').setAttribute('aria-label',$('board').title);
-  draw(game.replay([6,7,11,8,18,16,13,17,2,21,12]),false);
+  draw(game.replay(modelDemo.moves),false);
   select();
 }
 function start(moves=[],preview=null) {
@@ -378,4 +386,5 @@ if(validMatch(saved)){
     selectMode(!!saved.round?.power&&!saved.round.ranked);select();start(saved.seq,saved.preview);
   } catch {setup();}
 } else setup();
+if(guideLink&&mode==='setup')showGuide(guideLink[2]||group,guideLink[1]==='pipeline');
 });
