@@ -1,18 +1,18 @@
 // Draw the same vector artwork for the dialog and the standalone SVG export.
 const modelInfo={
-  A:{name:'自博弈 CNN',title:'三层卷积网络',color:'#315f9a',wash:'#e5effb',
+  A:{name:'自博弈 CNN',title:'三层卷积网络',color:'#8b5c14',wash:'#fbefce',
      lead:'A 在每一局里同时扮演黑白双方。两边都使用当前网络，训练中的对手始终跟着自己更新。',
      logic:'每层都用 3×3 卷积汇集相邻信息。棋盘始终保持 5×5，通道从 13 增至 64、128、256。越深的层能把更远处的棋子联系起来。',
      compare:'把 A 切到 B，图里的卷积层保持不变。变化的是训练时遇到的对手，因此两套权重会学出不同的落子偏好。'},
-  B:{name:'对手池 CNN',title:'三层卷积网络',color:'#7150a1',wash:'#f1ebfc',
+  B:{name:'对手池 CNN',title:'三层卷积网络',color:'#954052',wash:'#fce8e8',
      lead:'B 保留 A 的网络结构，训练时抽取不同阶段的自己作为对手，让旧版本的棋风也参与训练。',
      logic:'同样的三层 3×3 卷积把 13 个输入平面转换成 256 个特征平面。训练时若遇到历史版本，只用当前学习者一方的着法更新参数。',
      compare:'历史模型仅用于训练。你挑战 B 时，浏览器只运行 B 的第 1,500 局快照。A、B 的参数量相同，学到的参数值各不相同。'},
-  D:{name:'FractalGo',title:'双尺度共享残差网络',color:'#087567',wash:'#dff4ed',
+  D:{name:'FractalGo',title:'双尺度共享残差网络',color:'#a54511',wash:'#ffead8',
      lead:'D 用同一套权重看整盘和每个落点周围的九格，再把两种视野在对应位置取平均。',
      logic:'以每个交叉点为中心切出 3×3 的窗口，棋盘外补零。25 个窗口各取中心位置的 64 个特征，按原坐标拼回 5×5，再与全盘特征逐点平均。',
      compare:'两路共用编码器和同一个残差块，各自迭代三次。重复使用参数能减少参数量，局部窗口仍需计算。与 U 对比时，观察范围和参数共享方式都变了。'},
-  U:{name:'独立残差块',title:'单尺度残差网络',color:'#256b92',wash:'#e2f1fa',
+  U:{name:'独立残差块',title:'单尺度残差网络',color:'#894537',wash:'#f6e7df',
      lead:'U 只处理整张棋盘。三个残差块形状相同，各自学习一套权重，逐层修正上一层的特征。',
      logic:'先用 3×3 卷积把 13 个通道扩展为 64 个。每个残差块基于输入算出修正量，再把原输入加回来。最后用 1×1 卷积投影到 256 个通道。',
      compare:'三个块从相同的初始值出发，训练时独立更新。与 D 相比，U 不提取局部窗口，也不在三次迭代之间共享残差块。'}
@@ -21,8 +21,8 @@ const modelInfo={
 function paperFigure(id,flow,n,compact,game){
   const m=modelInfo[id],sample=modelDemo.runs[id],s=game.replay(modelDemo.moves);
   const w=compact?380:1080,h=compact?506:356;
-  const ink='#172d43',muted='#50657a',rule='#cdd8e2',edge='#526a7c',paper='#fbfcfe';
-  const teal='#087464',mint='#def3ec',blue='#315f99',sky='#e7f0fc',rust='#a15422',sand='#fdf0df';
+  const ink='#30251e',muted='#695646',rule='#e1d6c7',edge='#735d4a',paper='#fffcf6';
+  const copper='#a54511',apricot='#ffe5c9',umber='#864124',parchment='#fce9d5',wine='#923c54',blush='#fce8eb';
   const accent=m.color;
   const shape=(d,stroke=edge,width=1.5,dash='',end=false)=>
     '<path d="'+d+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linejoin="round"'+
@@ -48,10 +48,10 @@ function paperFigure(id,flow,n,compact,game){
   }
   function board(x,y,size,move=-1,crop=false,axes=false){
     const step=size/5,l=x-2*step,t=y-2*step;
-    rect(x-size/2,y-size/2,size,size,'#f2f5f8','#b8c7d3',5);
-    if(crop)rect(l+step/2,t+step/2,step*3,step*3,'#c7eadf',teal,2,1.4);
+    rect(x-size/2,y-size/2,size,size,'#f5e3c7','#cdb394',5);
+    if(crop)rect(l+step/2,t+step/2,step*3,step*3,'#ffc892',copper,2,1.4);
     for(let i=0;i<5;i++){
-      path('M'+l+' '+(t+i*step)+'h'+4*step+'M'+(l+i*step)+' '+t+'v'+4*step,'#8397a9',.85);
+      path('M'+l+' '+(t+i*step)+'h'+4*step+'M'+(l+i*step)+' '+t+'v'+4*step,'#92714e',.85);
       if(axes){
         text(l+i*step,t-step*.67,'ABCDE'[i],12,muted,550);
         text(l-step*.81,t+i*step+4,i+1,12,muted,550);
@@ -61,8 +61,8 @@ function paperFigure(id,flow,n,compact,game){
       const a=l+i%5*step,b=t+Math.floor(i/5)*step;
       if(v)dot(a,b,step*.378,v===1?ink:'#fff',ink,Math.max(.9,step/18));
       if(i===move){
-        dot(a,b,step*.49,mint,teal,2);
-        dot(a,b,step*.25,teal);
+        dot(a,b,step*.49,apricot,copper,2);
+        dot(a,b,step*.25,copper);
       }
     });
   }
@@ -84,8 +84,8 @@ function paperFigure(id,flow,n,compact,game){
   function heads(){
     path('M824 171H851V115M851 171V227');dot(851,171,2.5,edge);
     for(const [y,name,sub,detail,col,wash] of [
-      [115,'策略头  ·  Policy','1×1 卷积 → 8 通道','200 → 26 个动作',blue,sky],
-      [227,'价值头  ·  Value','1×1 卷积 → 2 通道','50 → 64 → 1 · tanh',rust,sand]]){
+      [115,'策略头  ·  Policy','1×1 卷积 → 8 通道','200 → 26 个动作',umber,parchment],
+      [227,'价值头  ·  Value','1×1 卷积 → 2 通道','50 → 64 → 1 · tanh',wine,blush]]){
       line(851,y,880,y);
       rect(882,y-42,174,84,wash,col,7,1.1);
       text(969,y-16,name,16,col,700);
@@ -94,7 +94,7 @@ function paperFigure(id,flow,n,compact,game){
     }
   }
   function trainBand(){
-    const segments=id==='A'?[['当前版本',100,accent]]:[['当前',50,'#166f69'],['最近',20,'#416baf'],['最佳',20,'#8b63ad'],['早期',10,'#bd793d']];
+    const segments=id==='A'?[['当前版本',100,accent]]:[['当前',50,'#995027'],['最近',20,'#d99a37'],['最佳',20,'#aa4e63'],['早期',10,'#6f5345']];
     if(compact){
       text(15,469,'对手抽样',13,muted,650,'start');
       let l=88;
@@ -147,10 +147,10 @@ function paperFigure(id,flow,n,compact,game){
         if(local) {
           for(let d=2;d>=0;d--){
             const X=165+5*d,Y=y-14-5*d;
-            rect(X,Y,34,34,mint,teal,2);
-            for(const j of [1,2])path('M'+(X+j*34/3)+' '+Y+'v34M'+X+' '+(Y+j*34/3)+'h34',teal,.8);
+            rect(X,Y,34,34,apricot,copper,2);
+            for(const j of [1,2])path('M'+(X+j*34/3)+' '+Y+'v34M'+X+' '+(Y+j*34/3)+'h34',copper,.8);
           }
-          dot(182,y+3,3,teal);
+          dot(182,y+3,3,copper);
         }else stack(187,y,36,3);
         text(187,y+(local?43:-35),local?'25 个 3×3 窗口':'全盘 5×5',14,ink,600);
         line(215,y,250,y);
@@ -158,14 +158,14 @@ function paperFigure(id,flow,n,compact,game){
         line(336,y,365,y);
         block(424,y,114,49,'残差块 × 3','64 通道');
         line(481,y,506,y);
-        block(551,y,86,49,local?'取中心':'保留全盘','5×5 网格','#eff3f7',muted);
+        block(551,y,86,49,local?'取中心':'保留全盘','5×5 网格','#f4ece2',muted);
         path('M594 '+y+'H621V'+(local?190:152),edge,1.5,'',true);
       }
-      path('M294 139V203M424 139V203',teal,1.5,'4 4');
-      rect(311,155,97,32,paper,'none',3);text(359,176,'共享权重',15,teal,650);
-      dot(621,171,17,mint,teal,1.5);
-      math(621,177,'μ',20,teal);
-      text(620,78,'逐点平均',14,teal,650);
+      path('M294 139V203M424 139V203',copper,1.5,'4 4');
+      rect(311,155,97,32,paper,'none',3);text(359,176,'共享权重',15,copper,650);
+      dot(621,171,17,apricot,copper,1.5);
+      math(621,177,'μ',20,copper);
+      text(620,78,'逐点平均',14,copper,650);
       line(638,171,660,171);block(696,171,68,54,'投影','1×1');line(730,171,755,171);
     }
     trainBand();
@@ -204,12 +204,12 @@ function paperFigure(id,flow,n,compact,game){
         text(x,306,local?'取各窗口中心':'保留全盘',13,muted);
         path('M'+x+' 312V324H190V331');
       }
-      path('M162 251H214',teal,1.6,'4 3');
-      dot(190,337,12,mint,teal);math(190,342,'μ',16,teal);
-      text(120,342,'逐点平均',12,teal);
+      path('M162 251H214',copper,1.6,'4 3');
+      dot(190,337,12,apricot,copper);math(190,342,'μ',16,copper);
+      text(120,342,'逐点平均',12,copper);
     }
     text(190,367,(cnn?'':'1×1 投影  →  ')+'256 × 5 × 5 特征图',14,ink,650);
-    for(const [x,t,sub,fill,col] of [[97,'策略头 · Policy','8 通道 · 200 → 26',sky,blue],[283,'价值头 · Value','2 通道 · 50 → 64 → 1',sand,rust]]){
+    for(const [x,t,sub,fill,col] of [[97,'策略头 · Policy','8 通道 · 200 → 26',parchment,umber],[283,'价值头 · Value','2 通道 · 50 → 64 → 1',blush,wine]]){
       arrow('M190 373V381H'+x+'V393');
       block(x,419,163,47,t,sub,fill,col);
     }
@@ -228,18 +228,18 @@ function paperFigure(id,flow,n,compact,game){
     for(const i of [0,3]){
       const [x,y]=pos[i];
       board(x,y+off,bw,i===3?picked:-1,false,true);
-      text(x,y+(compact?147:185),i===0?'第 12 手 · 白方行棋':label(picked)+'  ·  '+visits[picked]+' / '+n+' 次',compact?13:16,i?teal:muted,650);
+      text(x,y+(compact?147:185),i===0?'第 12 手 · 白方行棋':label(picked)+'  ·  '+visits[picked]+' / '+n+' 次',compact?13:16,i?copper:muted,650);
     }
     const [x,y]=pos[1],x0=x-(compact?72:101);
     for(let i=0;i<4;i++){
       const a=byPrior[i],p=sample.prior[a],Y=y+(compact?28:37)+i*(compact?23:30),bw=compact?68:113;
       text(x0,Y+4,label(a),compact?12:15,ink,600,'start');
-      rect(x0+29,Y-7,bw,11,'#e3eaf1','none',1);
-      rect(x0+29,Y-7,bw*p/.5,11,i?blue:accent,'none',1);
+      rect(x0+29,Y-7,bw,11,'#eee4d8','none',1);
+      rect(x0+29,Y-7,bw*p/.5,11,i?'#a07857':accent,'none',1);
       text(x0+bw+(compact?73:90),Y+4,(100*p).toFixed(1)+'%',compact?12:15,ink,500,'end');
     }
     text(x,y+(compact?122:160),'P  ·  合法着法前四名',compact?12:14,muted);
-    math(x,y+(compact?146:185),'V = '+sample.value.toFixed(3),compact?16:19,rust);
+    math(x,y+(compact?146:185),'V = '+sample.value.toFixed(3),compact?16:19,wine);
     const [cx,cy]=pos[2],cy0=cy+(compact?36:44),cy1=cy+(compact?99:126);
     const actions=byVisit.filter(a=>visits[a]>0).slice(0,3);
     const rest=n-actions.reduce((t,a)=>t+visits[a],0);
@@ -247,7 +247,7 @@ function paperFigure(id,flow,n,compact,game){
     for(const [k,a] of actions.entries()){
       const xx=cx+(k-(actions.length-1)*.5)*(compact?43:62),v=a<0?rest:visits[a],col=k?muted:accent;
       path('M'+cx+' '+cy0+'L'+xx+' '+cy1,col,1+5*v/n);
-      dot(xx,cy1,compact?15:19,k?'#eff3f7':m.wash,col,1.4);
+      dot(xx,cy1,compact?15:19,k?'#f4ece2':m.wash,col,1.4);
       text(xx,cy1+5,v,compact?13:15,col,700);
       text(xx,cy1+(compact?41:52),a<0?'其余':label(a),compact?12:15,col,600);
     }
@@ -262,7 +262,7 @@ function paperFigure(id,flow,n,compact,game){
       path('M24 299H1056',rule,1);
     }
     const sentence='策略首选 '+label(byPrior[0])+'    →    '+n+' 次模拟后'+(n===128?'落在':'领先的是')+' '+label(picked);
-    text(w/2,h-(compact?24:22),sentence,compact?13.5:17,teal,650);
+    text(w/2,h-(compact?24:22),sentence,compact?13.5:17,copper,650);
   }
   const title=flow?'推理流程':m.title;
   rect(0,0,w,h,paper,'none',0);

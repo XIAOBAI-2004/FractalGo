@@ -13,17 +13,17 @@ const paths={
  play:'<path d="M6 4.8a1.2 1.2 0 0 1 1.8-1.04L20 11a1.2 1.2 0 0 1 0 2L7.8 20.24A1.2 1.2 0 0 1 6 19.2Z" fill="currentColor"/>',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',
  close:'<path d="m6 6 12 12M6 18 18 6"/>',
- tick:'<circle fill="currentColor" stroke="none" cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5L17 9" stroke="#082722" stroke-width="2.4"/>',
+ tick:'<circle fill="currentColor" stroke="none" cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5L17 9" stroke="var(--on-accent)" stroke-width="2.4"/>',
  save:'<path d="M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5M12 3v12m-5-5 5 5 5-5"/>'
 };
 function icon(k,size=18,cls=''){
  return '<svg class="'+cls+'" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">'+paths[k]+'</svg>';
 }
 const groups={
-  A:['自博弈 CNN','#86b9fd','普通卷积网络，只与训练中的当前版本对弈。'],
-  B:['对手池 CNN','#b0a0f7','与 A 使用相同的卷积网络，训练时还会与过去保存的版本对弈。'],
-  D:['FractalGo','#5ce6c2','同一套残差模块分别观察 5 × 5 全盘和每个交叉点周围的 3 × 3 窗口。两路各迭代三次，再合并判断。'],
-  U:['独立残差块','#81cbdc','只观察全盘，依次通过三个各自拥有独立参数的残差块。']
+  A:['自博弈 CNN','#edc07c','普通卷积网络，只与训练中的当前版本对弈。'],
+  B:['对手池 CNN','#e99d97','与 A 使用相同的卷积网络，训练时还会与过去保存的版本对弈。'],
+  D:['FractalGo','#ffb468','同一套残差模块分别观察 5 × 5 全盘和每个交叉点周围的 3 × 3 窗口。两路各迭代三次，再合并判断。'],
+  U:['独立残差块','#ed9063','只观察全盘，依次通过三个各自拥有独立参数的残差块。']
 };
 function figure(id) {
   const color=groups[id][1];
@@ -31,7 +31,7 @@ function figure(id) {
   const path=(d,opacity=1,fill='none',width=.9)=>{lines+='<path d="'+d+'" opacity="'+opacity+'" fill="'+fill+'" stroke-width="'+width+'"/>';};
   if(id==='A') {
     for(const y of [55,42,29]) {
-      path('M12 '+y+'l34 -16 34 16 -34 17Z',.95,'#192d42',1.25);
+      path('M12 '+y+'l34 -16 34 16 -34 17Z',.95,'#46331d',1.25);
       for(let k=1;k<6;k++){
         let dx=34*k/6, dy=17*k/6;
         path('M'+(12+dx)+' '+(y+dy)+'l34 -16M'+(80-dx)+' '+(y+dy)+'l-34 -16',.6);
@@ -44,19 +44,19 @@ function figure(id) {
     };
     for(let i=0;i<30;i++){
       const a=Math.PI*2*(i/30-.25);
-      path('M'+Array.from({length:20},(_,j)=>point(a,j*Math.PI/10)).join(' L')+'Z',.78,'#211d35',1.1);
+      path('M'+Array.from({length:20},(_,j)=>point(a,j*Math.PI/10)).join(' L')+'Z',.78,'#422526',1.1);
     }
   } else if(id==='D') {
     function triangle(x,y,size,n) {
       const h=size*Math.sqrt(3)/2;
-      path('M'+x+' '+y+'l'+size/2+' '+h+'h-'+size+'Z',n===0?.74:.96,n===0?'#21574f':'none',n===0?.85:1.1);
+      path('M'+x+' '+y+'l'+size/2+' '+h+'h-'+size+'Z',n===0?.74:.96,n===0?'#884819':'none',n===0?.85:1.1);
       if(n){triangle(x,y,size/2,n-1);triangle(x-size/4,y+h/2,size/2,n-1);triangle(x+size/4,y+h/2,size/2,n-1);}
     }
     triangle(46,15,68,3);
   } else {
     for(let n=0;n<15;n++){
       const x=10+n*1.8, y=30+n*1.65;
-      path('M'+x+' '+y+'c14 34 28 -41 48 -8v24c-14 -34 -31 40 -48 7Z',.89,'#122531',.93);
+      path('M'+x+' '+y+'c14 34 28 -41 48 -8v24c-14 -34 -31 40 -48 7Z',.89,'#46291f',.93);
     }
   }
   return '<svg viewBox="0 0 92 92" class="wire" aria-hidden="true" fill="none" stroke-linejoin="round" stroke="'+color+'">'+lines+'</svg>';
@@ -67,7 +67,7 @@ function gridView(grid,onPoint) {
   let svg='<svg viewBox="0 0 400 400" aria-hidden="true"><path stroke="var(--rule)" stroke-width="1.25" fill="none" d="';
   for(let i=0;i<=400;i+=100) svg+='M0 '+i+'h400M'+i+' 0v400';
   svg+='"/>';
-  for(const [x,y] of [[1,1],[3,1],[2,2],[1,3],[3,3]]) svg+='<circle cx="'+x*100+'" cy="'+y*100+'" r="4.3" fill="#a1afbc"/>';
+  for(const [x,y] of [[1,1],[3,1],[2,2],[1,3],[3,3]]) svg+='<circle cx="'+x*100+'" cy="'+y*100+'" r="4.3" fill="var(--board-ink)"/>';
   grid.innerHTML=svg+'</svg>';
   for(let i=0;i<5;i++) for(const top of [true,false]) {
     const v=document.createElement('span');

@@ -65,7 +65,7 @@ $('modal').onclick=e=>{
 };
 const article=(head,body)=>'<article><h3>'+head+'</h3><p>'+body+'</p></article>';
 $('rules').onclick=()=>modal('比赛规则',
-  article('黑先白后','从空棋盘开始，双方轮流在交叉点落一子，也可以停手。坐标从左上角 A1 到右下角 E5。绿色圆环标记上一手。')+
+  article('黑先白后','从空棋盘开始，双方轮流在交叉点落一子，也可以停手。坐标从左上角 A1 到右下角 E5。橙色圆环标记上一手。')+
   article('提子与禁入点','横竖相连的同色棋子组成一块。与它们上下左右相邻的空点叫作“气”。一块棋的气全部被占，就会被提走。不能自杀，也不能立即回提使棋盘回到上一手之前。')+
   article('怎样获胜','满 24 手或双方连续停手即终局，停手也算一手。只数盘上剩余的棋子，每子 1 分，白方再加 2.5 分。分数高的一方获胜。空地和提走的棋子不计分。')+
   article('超能力 · 读心术','在首页选择读心术模式。轮到你时点「读心术」，试放一子。虚线圈表示试下，数字 1、2、3 表示对手优先考虑的应手。如果对手首选停手，会单独提示。你可以确认落子，也可以改下别处。看到预测后即用掉本局唯一一次机会。最后一手没有应手，无法使用。此模式仅记本机榜。')+
@@ -334,28 +334,32 @@ function scoreImage(r,name) {
   const s=game.replay(r.seq),canvas=document.createElement('canvas');
   canvas.width=960;canvas.height=1220;
   const ctx=canvas.getContext('2d');
-  const text=(str,x,y,size,fill='#eef5f9',bold=false)=>{
+  const theme=getComputedStyle(document.documentElement);
+  const color=key=>theme.getPropertyValue('--'+key).trim();
+  const accent=color('accent'),ink=color('type'),dim=color('dim');
+  const text=(str,x,y,size,fill=ink,bold=false)=>{
     ctx.font=(bold?'600 ':'400 ')+size+'px system-ui, sans-serif';
     ctx.fillStyle=fill;ctx.fillText(str,x,y,830);
   };
-  ctx.fillStyle='#0c1218';ctx.fillRect(0,0,960,1220);
-  const mint='#5ce6c2';
-  ctx.fillStyle=mint;
+  ctx.fillStyle=color('base');ctx.fillRect(0,0,960,1220);
+  ctx.fillStyle=accent;
   for(const [x,y] of [[65,53],[87,53],[65,75]]) ctx.fillRect(x,y,17,17);
-  ctx.fillStyle='#eef5f9';ctx.beginPath();ctx.arc(95.5,83.5,8.5,0,Math.PI*2);ctx.fill();
-  text('FractalGo',121,85,36,'#f4f6fa',true);
-  text(r.power?'读心术对局':'围棋挑战赛',715,85,35,'#aebccb');
-  text(name+'  ·  '+resultName(r),65,181,54,r.win?mint:'#f4f6fa',true);
+  ctx.fillStyle=ink;ctx.beginPath();ctx.arc(95.5,83.5,8.5,0,Math.PI*2);ctx.fill();
+  text('FractalGo',121,85,36,ink,true);
+  text(r.power?'读心术对局':'围棋挑战赛',715,85,35,dim);
+  text(name+'  ·  '+resultName(r),65,181,54,r.win?accent:ink,true);
   const detail=(r.resign||s.passes>=2?s.ply+' 手 · ':'')+reason(r);
-  text('执'+colors[r.side]+'挑战模型 '+r.group+'    /    '+detail,65,247,32,'#b4c4d3');
+  text('执'+colors[r.side]+'挑战模型 '+r.group+'    /    '+detail,65,247,32,color('body-text'));
   const boardColor=ctx.createLinearGradient(155,309,800,900);
-  boardColor.addColorStop(0,'#303942');boardColor.addColorStop(1,'#1a222b');
+  boardColor.addColorStop(0,color('board-light'));
+  boardColor.addColorStop(.5,color('board-mid'));
+  boardColor.addColorStop(1,color('board-shade'));
   ctx.fillStyle=boardColor;ctx.fillRect(128,282,704,704);
   for(let i=0;i<5;i++){
-    text('ABCDE'[i],212+i*130,313,21,'#bdc9d5');
-    text(String(i+1),146,381+i*130,21,'#bdc9d5');
+    text('ABCDE'[i],212+i*130,313,21,color('board-ink'));
+    text(String(i+1),146,381+i*130,21,color('board-ink'));
   }
-  ctx.strokeStyle='#91a5b2';ctx.lineWidth=2;
+  ctx.strokeStyle=color('board-line');ctx.lineWidth=2;
   for(let i=0;i<5;i++) {
     const j=220+i*130;
     ctx.beginPath();ctx.moveTo(j,374);ctx.lineTo(j,894);ctx.moveTo(220,j+154);ctx.lineTo(740,j+154);ctx.stroke();
@@ -364,18 +368,18 @@ function scoreImage(r,name) {
     if(!v)return;
     const x=220+i%5*130,y=374+Math.floor(i/5)*130;
     const fill=ctx.createRadialGradient(x-17,y-26,1,x,y,51);
-    fill.addColorStop(0,v===1?'#5e6671':'#fff');
-    fill.addColorStop(.5,v===1?'#1b222d':'#f0f4f7');
-    fill.addColorStop(1,v===1?'#080c10':'#a2aebb');
+    fill.addColorStop(0,v===1?'#706a65':'#fff');
+    fill.addColorStop(.5,v===1?'#252321':'#fffaf1');
+    fill.addColorStop(1,v===1?'#0c0b0b':'#b5a693');
     ctx.save();ctx.shadowColor='#0009';ctx.shadowBlur=12;ctx.shadowOffsetY=6;
     ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,51,0,Math.PI*2);ctx.fill();ctx.restore();
     if(i===s.last) {
-      ctx.strokeStyle=v===1?mint:'#118c76';ctx.lineWidth=3;
+      ctx.strokeStyle=v===1?accent:color('marker-dark');ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
     }
   });
   text('黑方 '+s.stones[1]+' 分    /    白方 '+(s.stones[2]+2.5)+' 分（含 2.5 分贴子）',65,1053,34);
-  text(dateText(r.time)+'    ·    5 × 5    ·    每手搜索 128 次',65,1145,28,'#99aabc');
+  text(dateText(r.time)+'    ·    5 × 5    ·    每手搜索 128 次',65,1145,28,dim);
   return canvas.toDataURL();
 }
 const saved=get('current',null);
